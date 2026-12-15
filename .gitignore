@@ -1,25 +1,15 @@
 
-# Environment variables and API keys
-.env
-.env.*
-
-# Python cache
+# Python
 __pycache__/
 *.pyc
-*.pyo
-
-# Virtual environment
 venv/
 .venv/
 
-# Flask instance
-instance/
+# Environment variables and API keys
+.env
 
-# Database (if you don't want to publish user data)
-*.db
-
-# Uploaded files
-uploads/
-
-# IDE files
+# IDE
 .vscode/
+
+# Temporary files
+*.log

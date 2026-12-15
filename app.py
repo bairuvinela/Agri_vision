@@ -1,76 +1,80 @@
-from flask import Flask, render_template, request, jsonify
 
-from services.crop_service import fetch_crop_data
+import os
 
-from services.price_analysis import (
-    process_prices,
-    calculate_trend
+from flask import (
+    Flask,
+    render_template,
+    request,
+    jsonify,
+    session
 )
 
+from dotenv import load_dotenv
+
+from services.crop_service import run_feature1
 from services.news_service import fetch_news
+
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 app = Flask(__name__)
 
-# HOME PAGE
-@app.route("/")
-def home():
+app.secret_key = os.getenv("SECRET_KEY", "change-this-secret")
 
+
+# Main page
+@app.route("/")
+def index():
     return render_template("index.html")
 
-# LIVE CROP PRICE
 
-@app.route("/live_crop_price")
-def live_crop_price():
+# Feature 1: Location-based crop prediction
 
-    crop = request.args.get("crop", "").strip()
+@app.route("/run-feature1", methods=["POST"])
+def run_feature1_api():
 
-    if not crop:
-        return jsonify({
-            "error": "Please enter crop name"
-        }), 400
+    data = request.get_json(silent=True) or {}
 
     try:
-        records = fetch_crop_data(crop)
+        lat = float(data["latitude"])
+        lon = float(data["longitude"])
 
-        if not records:
-            return jsonify({
-                "error": "No market records found for this crop"
-            }), 404
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            return jsonify({"error": "Invalid location coordinates"}), 400
 
-        prices = process_prices(records)
+        result = run_feature1(lat, lon)
 
-        trend = calculate_trend(records)
+        return jsonify(result)
 
+    except (KeyError, TypeError, ValueError):
         return jsonify({
-            "min": round(prices["min"], 2),
-            "max": round(prices["max"], 2),
-            "modal": round(prices["modal"], 2),
-            "trend": trend
-        })
+            "error": "Valid latitude and longitude are required"
+        }), 400
 
-    except RuntimeError as e:
-        print("Market API Error:", e)
+    except Exception as e:
+        app.logger.exception("Crop prediction failed")
+        return jsonify({"error": str(e)}), 500
 
-        return jsonify({
-            "error": str(e)
-        }), 504
-
-# AGRICULTURE NEWS
+# Feature 2: Live agriculture news
 @app.route("/get_news")
 def get_news():
 
-    articles = fetch_news()
+    try:
+        articles = fetch_news()
 
-    if not articles:
+        return jsonify({
+            "articles": articles
+        })
+
+    except Exception:
+        app.logger.exception("News fetching failed")
+
         return jsonify({
             "error": "No news available"
         }), 503
 
-    return jsonify({
-        "articles": articles
-    })
 
-# RUN APPLICATION
 if __name__ == "__main__":
-
     app.run(debug=True)

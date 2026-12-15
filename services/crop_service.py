@@ -1,81 +1,147 @@
 
+import os
+import pickle
 import requests
-import time
-from requests.exceptions import ReadTimeout, RequestException
-from config import DATA_API_KEY
+import pandas as pd
 
-RESOURCE_ID = "9ef84268-d588-465a-a308-a864a43d0070"
+from dotenv import load_dotenv
 
-BASE_URL = f"https://api.data.gov.in/resource/{RESOURCE_ID}"
+BASE_DIR = os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__))
+)
+
+load_dotenv(os.path.join(BASE_DIR, ".env"))
+
+# Load trained model and scaler
+with open(os.path.join(BASE_DIR, "model.pkl"), "rb") as f:
+    model = pickle.load(f)
+
+with open(os.path.join(BASE_DIR, "scaler.pkl"), "rb") as f:
+    scaler = pickle.load(f)
 
 
-def fetch_crop_data(crop):
+# Crop suitability rules
+CROP_SUITABILITY = {
+    "rice": {"temp": (20, 35), "humidity": (60, 90)},
+    "wheat": {"temp": (10, 25), "humidity": (40, 70)},
+    "maize": {"temp": (18, 30), "humidity": (50, 80)},
+    "cotton": {"temp": (21, 35), "humidity": (50, 80)},
+    "sugarcane": {"temp": (20, 35), "humidity": (60, 85)},
+    "chickpea": {"temp": (10, 30), "humidity": (30, 70)},
+    "kidneybeans": {"temp": (15, 30), "humidity": (40, 75)},
+    "pigeonpeas": {"temp": (20, 35), "humidity": (50, 80)}
+}
 
-    if not DATA_API_KEY:
-        raise RuntimeError("DATA_API_KEY is not configured")
+
+def check_suitability(crop, temp, humidity):
+
+    crop = str(crop).strip().lower()
+
+    if crop not in CROP_SUITABILITY:
+        return "Suitability data not available"
+
+    tmin, tmax = CROP_SUITABILITY[crop]["temp"]
+    hmin, hmax = CROP_SUITABILITY[crop]["humidity"]
+
+    if tmin <= temp <= tmax and hmin <= humidity <= hmax:
+        return "Suitable now"
+
+    return "Better season later"
+
+
+def run_feature1(lat, lon):
+
+    # 1. Fetch weather data
+    weather_url = "https://api.openweathermap.org/data/2.5/weather"
+
+    api_key = os.getenv("OPENWEATHER_API_KEY")
+
+    if not api_key:
+        raise Exception("OpenWeather API key is missing")
 
     params = {
-        "api-key": DATA_API_KEY,
-        "format": "json",
-        "limit": 10,
-        "offset": 0,
-         "filters[state.keyword]": "Telangana",
-        "filters[commodity]": crop.strip()
+        "lat": lat,
+        "lon": lon,
+        "appid": api_key,
+        "units": "metric"
     }
 
-    for attempt in range(1, 4):
+    res = requests.get(
+        weather_url,
+        params=params,
+        timeout=10
+    )
 
-        try:
-            print(f"\nAPI request attempt: {attempt}")
+    res.raise_for_status()
 
-            response = requests.get(
-                BASE_URL,
-                params=params,
-                timeout=(10, 90)
-            )
+    weather = res.json()
 
-            print("API Status:", response.status_code)
+    temperature = weather["main"]["temp"]
+    humidity = weather["main"]["humidity"]
 
-            response.raise_for_status()
+    rainfall = 0
 
-            data = response.json()
+    if "rain" in weather:
+        rainfall = weather["rain"].get("1h", 0)
 
-            if not isinstance(data, dict):
-                raise ValueError("Invalid API response format")
+    # 2. Prepare ML input
+    input_df = pd.DataFrame(
+        [[temperature, humidity, rainfall]],
+        columns=["temperature", "humidity", "rainfall"]
+    )
 
-            records = data.get("records", [])
+    input_scaled = scaler.transform(input_df)
 
-            if not isinstance(records, list):
-                raise ValueError("Invalid records format")
+    predicted_crop = model.predict(input_scaled)[0]
 
-            print("Records received:", len(records))
+    predicted_crop = str(predicted_crop).strip().lower()
 
-            return records
+    # 3. Check crop suitability
+    suitability = check_suitability(
+        predicted_crop,
+        temperature,
+        humidity
+    )
 
-        except ReadTimeout:
-            print(f"API timed out on attempt {attempt}")
+    # 4. Identify district
+    geo_url = "https://nominatim.openstreetmap.org/reverse"
 
-            if attempt == 3:
-                raise RuntimeError(
-                    "Data.gov.in is taking too long to respond. "
-                    "Please try again later."
-                )
+    geo_params = {
+        "lat": lat,
+        "lon": lon,
+        "format": "json"
+    }
 
-            time.sleep(3 * attempt)
+    headers = {
+        "User-Agent": "KisanMitra/1.0"
+    }
 
-        except RequestException as e:
-            print("API request failed:", str(e))
+    geo_res = requests.get(
+        geo_url,
+        params=geo_params,
+        headers=headers,
+        timeout=10
+    )
 
-            if attempt == 3:
-                raise RuntimeError(
-                    f"Unable to connect to Data.gov.in: {e}"
-                )
+    geo_res.raise_for_status()
 
-            time.sleep(3 * attempt)
+    geo_data = geo_res.json()
 
-        except ValueError as e:
-            raise RuntimeError(
-                f"Invalid API response: {e}"
-            )
+    address = geo_data.get("address", {})
 
-    return []
+    district = (
+        address.get("state_district")
+        or address.get("county")
+        or address.get("state")
+        or "Unknown"
+    )
+
+    # 5. Return prediction
+    return {
+        "district": district,
+        "temperature": round(temperature, 2),
+        "humidity": humidity,
+        "rainfall": rainfall,
+        "predicted_crop": predicted_crop,
+        "suitability": suitability
+    }

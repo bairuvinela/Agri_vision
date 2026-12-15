@@ -1,119 +1,100 @@
+
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
-
-    <title>Smart Agriculture Market</title>
-
+    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
+    <title>KisanMitra - Smart Farming Companion</title>
 
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 
 <body>
 
-    <!-- NAVBAR -->
-
-    <div class="navbar">
-
+    <nav class="navbar">
         <h2>🌾 KisanMitra</h2>
 
         <div class="nav-links">
-
-            <a href="/">Home</a>
-            <a href="#market">Market</a>
+            <a href="#cropwise">Crop Recommendation</a>
             <a href="#news-section">Agriculture News</a>
+        </div>
+    </nav>
+
+
+    <!-- FEATURE 1: CROPWISE AI -->
+
+    <section id="cropwise" class="feature1-wrap">
+
+        <div class="container">
+
+            <div class="card">
+
+                <div class="header-icon">🌾</div>
+
+                <h2>CropWise AI</h2>
+
+                <p class="subtitle">
+                    Analyze real-time weather conditions
+                    to find the most suitable crop for your location.
+                </p>
+
+                <button id="detect-btn" onclick="getMyLocationFeature1()">
+
+                    <span id="btn-text-f1">
+                        Detect My Environment
+                    </span>
+
+                    <span id="loading-text-f1" style="display:none;">
+                        Analyzing weather...
+                    </span>
+
+                    <span class="loader" id="loader-f1"></span>
+
+                </button>
+
+                <div id="output-f1"></div>
+
+            </div>
 
         </div>
-
-    </div>
-
-    <!-- HEADER -->
-
-    <div class="header">
-
-        <h1>Smart Agriculture Market</h1>
-
-        <p>
-            Your destination for live crop prices
-            and the latest agriculture news.
-        </p>
-
-    </div>
-
-    <!-- CROP PRICE SECTION -->
-
-    <section class="section" id="market">
-
-        <h2>🌾 Live Crop Prices</h2>
-
-        <p>Enter a crop name to check its market prices.</p>
-
-        <div class="search-box">
-
-            <input
-                type="text"
-                id="crop"
-                placeholder="Enter crop (e.g. Rice)"
-            >
-
-            <button onclick="getCropPrices()">
-                Get Prices
-            </button>
-
-        </div>
-
-        <div class="price-box">
-
-            <h3>
-                Minimum Price:
-                <span id="min">-</span>
-            </h3>
-
-            <h3>
-                Maximum Price:
-                <span id="max">-</span>
-            </h3>
-
-            <h3>
-                Average Modal Price:
-                <span id="modal">-</span>
-            </h3>
-
-            <h3 id="trend">
-                Trend: -
-            </h3>
-
-        </div>
-
-        <p id="price-message"></p>
 
     </section>
 
-    <!-- NEWS SECTION -->
 
-    <section class="section" id="news-section">
+    <!-- FEATURE 2: LIVE AGRICULTURE NEWS -->
 
-        <h2>📰 Latest Agriculture News</h2>
+    <section id="news-section" class="news-section">
 
-        <p>
-            Stay updated with the latest agricultural developments.
-        </p>
+        <div class="news-heading">
+
+            <h2>📰 Latest Agriculture News</h2>
+
+            <p>
+                Stay updated with the latest farming
+                and agricultural developments.
+            </p>
+
+        </div>
+
+        <div id="loading">
+            Loading latest agriculture news...
+        </div>
+
+        <div id="news" class="news-container"></div>
 
     </section>
 
-    <div id="loading" class="loading">
-        Loading news...
-    </div>
 
-    <div id="news" class="news-container"></div>
+    <footer>
+        <p>© 2026 KisanMitra | Your Smart Farming Companion</p>
+    </footer>
 
-    <!-- JAVASCRIPT -->
 
     <script src="{{ url_for('static', filename='script.js') }}"></script>
 
 </body>
-
 </html>
